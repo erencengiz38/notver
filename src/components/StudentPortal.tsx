@@ -43,6 +43,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ user, pathname }) 
   const [scoreInput, setScoreInput] = useState<string>('80');
   const [showConfirm, setShowConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [voteError, setVoteError] = useState<string | null>(null);
   const [previewMineId, setPreviewMineId] = useState<number | null>(null);
 
   // Classroom PIN entry & "Giriş başarılı" lobby state
@@ -252,6 +253,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ user, pathname }) 
   async function confirmAndSubmitVote() {
     if (!activeWork || !data || numericScore === null || activeWork.myScore !== null) return;
     setSaving(true);
+    setVoteError(null);
     try {
       await apiFetch('/api/student/vote', {
         method: 'POST',
@@ -263,8 +265,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ user, pathname }) 
         data.peerWorks.find((w) => w.id !== activeWork.id && w.myScore === null);
       if (next) setSelectedId(next.id);
       await load();
-    } catch {
+    } catch (err: any) {
       setShowConfirm(false);
+      setVoteError(err?.message || 'Puan gönderilemedi.');
+      await load();
     } finally {
       setSaving(false);
     }
@@ -868,6 +872,18 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ user, pathname }) 
           }`}
         >
           <div className="max-w-3xl mx-auto px-3 pt-2.5 pb-[max(12px,env(safe-area-inset-bottom))]">
+            {voteError && (
+              <div className="mb-2 px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[12px] font-medium flex items-center justify-between gap-2">
+                <span>{voteError}</span>
+                <button
+                  type="button"
+                  onClick={() => setVoteError(null)}
+                  className="p-0.5 text-red-500 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             {isLocked ? (
               <div className="flex items-center justify-between gap-3 py-1">
                 <div className="flex items-center gap-3 min-w-0">

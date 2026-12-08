@@ -30,14 +30,14 @@ export function useRealtime(enabled: boolean, onMessage: (type: string) => void)
       setMode(cfg.realtimeMode);
 
       if (cfg.realtimeMode === 'poll') {
-        // Vercel Serverless mode: lightweight background refresh (12s) + instant Refresh button
+        // Vercel Serverless mode: lightweight background refresh (25s) + instant Refresh button
         setConnected(true);
         document.addEventListener('visibilitychange', onVisibility);
         pollTimer = window.setInterval(() => {
           if (!stopped && document.visibilityState === 'visible') {
             cbRef.current('poll');
           }
-        }, 12000);
+        }, 25000);
         return;
       }
 

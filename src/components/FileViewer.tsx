@@ -70,9 +70,10 @@ export const FileViewer: React.FC<FileViewerProps> = ({
     };
   }, []);
 
+  const filesKey = files.map((f) => f.file_token).join(',');
   useEffect(() => {
     setActiveFileIdx(0);
-  }, [files]);
+  }, [filesKey]);
 
   const current = files[Math.min(activeFileIdx, Math.max(0, files.length - 1))];
   const isPdf = current?.file_ext === '.pdf' || current?.mime_type === 'application/pdf';

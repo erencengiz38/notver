@@ -1687,10 +1687,20 @@ export function createApp({ broadcast = () => {}, getWsOnlineIds = () => [] } = 
 
       const cleanScore = round2(score);
       const ts = nowIso();
-      await execute(
-        `INSERT INTO votes (work_id, voter_id, score, updated_at) VALUES (?, ?, ?, ?)`,
-        [workId, req.user.id, cleanScore, ts]
-      );
+      try {
+        await execute(
+          `INSERT INTO votes (work_id, voter_id, score, updated_at) VALUES (?, ?, ?, ?)`,
+          [workId, req.user.id, cleanScore, ts]
+        );
+      } catch (insertErr) {
+        const msg = String(insertErr?.message || '');
+        if (insertErr?.code === '23505' || msg.includes('UNIQUE') || msg.includes('duplicate key')) {
+          return res
+            .status(409)
+            .json({ error: 'Bu ödeve zaten oy verdiniz. Verilen puan değiştirilemez.' });
+        }
+        throw insertErr;
+      }
       await execute('UPDATE users SET last_seen_at = ? WHERE id = ?', [ts, req.user.id]);
 
       broadcast('vote_updated');
