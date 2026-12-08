@@ -35,7 +35,7 @@ import { buildStyledExcelBuffer } from './excelExport.js';
 
 const TEACHER_USERNAME = (process.env.TEACHER_USERNAME || 'peyzaj.caku').trim().toLowerCase();
 const TEACHER_PASSWORD = (process.env.TEACHER_PASSWORD || 'CakuPeyzaj2026!').trim();
-const ALLOWED_EXTS = new Set(['.pdf', '.jpg', '.jpeg', '.pptx']);
+const ALLOWED_EXTS = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.pptx']);
 
 const uploadStorage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
@@ -49,17 +49,18 @@ const uploadStorage = multer.diskStorage({
 const uploadFileFilter = (_req, file, cb) => {
   const ext = path.extname(file.originalname || '').toLowerCase();
   if (ALLOWED_EXTS.has(ext)) return cb(null, true);
-  cb(new Error('Sadece PDF, JPG, JPEG ve PPTX dosyaları yüklenebilir.'));
+  cb(new Error('Sadece PDF, JPG, JPEG, PNG ve PPTX dosyaları yüklenebilir.'));
 };
 
 const upload = multer({
   storage: uploadStorage,
-  limits: { fileSize: 35 * 1024 * 1024, files: 10 },
+  limits: { fileSize: 35 * 1024 * 1024, files: 20 },
   fileFilter: uploadFileFilter,
 });
 
 function mimeForExt(ext) {
   if (ext === '.pdf') return 'application/pdf';
+  if (ext === '.png') return 'image/png';
   if (ext === '.pptx') {
     return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
   }
@@ -664,6 +665,7 @@ export function createApp({ broadcast = () => {}, getWsOnlineIds = () => [] } = 
               'application/pdf',
               'image/jpeg',
               'image/jpg',
+              'image/png',
               'application/vnd.openxmlformats-officedocument.presentationml.presentation',
             ],
             maximumSizeInBytes: 35 * 1024 * 1024,
@@ -679,7 +681,7 @@ export function createApp({ broadcast = () => {}, getWsOnlineIds = () => [] } = 
 
   function parseOptionalMultipart(req, res, next) {
     if (req.is('multipart/form-data')) {
-      return upload.array('files', 10)(req, res, (err) => {
+      return upload.array('files', 20)(req, res, (err) => {
         if (err) return res.status(400).json({ error: err.message });
         next();
       });
@@ -818,28 +820,68 @@ export function createApp({ broadcast = () => {}, getWsOnlineIds = () => [] } = 
           [primaryId]
         );
         const existingCount = Number(cntRow?.cnt || 0);
-        const title = String(req.body?.title || '').trim() || `Ödev ${existingCount + 1}`;
-
-        let code = generateCode();
-        while (await queryOne('SELECT id FROM works WHERE anonymous_code = ?', [code])) {
-          code = generateCode();
-        }
-
+        const rawTitle = String(req.body?.title || '').trim();
+        const separateWorks =
+          req.body?.separate_works !== false && String(req.body?.separate_works ?? 'true') !== 'false';
+        const totalFiles = blobFiles.length > 0 ? blobFiles.length : localFiles.length;
         const ts = nowIso();
-        const workId = await insertAndGetId(
-          `INSERT INTO works (student_id, anonymous_code, title, version, created_at, updated_at)
-           VALUES (?, ?, ?, 1, ?, ?)`,
-          [primaryId, code, title, ts, ts]
-        );
 
-        for (const st of validStudents) {
-          await execute(
-            `INSERT INTO work_students (work_id, student_id) VALUES (?, ?) ON CONFLICT DO NOTHING`,
-            [workId, st.id]
+        const createdCodes = [];
+
+        if (separateWorks && totalFiles > 1) {
+          // Each selected file becomes its own independently graded work!
+          for (let i = 0; i < totalFiles; i++) {
+            let code = generateCode();
+            while (await queryOne('SELECT id FROM works WHERE anonymous_code = ?', [code])) {
+              code = generateCode();
+            }
+            const workTitle = rawTitle
+              ? `${rawTitle} (${i + 1}/${totalFiles})`
+              : `Ödev ${existingCount + i + 1}`;
+
+            const workId = await insertAndGetId(
+              `INSERT INTO works (student_id, anonymous_code, title, version, created_at, updated_at)
+               VALUES (?, ?, ?, 1, ?, ?)`,
+              [primaryId, code, workTitle, ts, ts]
+            );
+
+            for (const st of validStudents) {
+              await execute(
+                `INSERT INTO work_students (work_id, student_id) VALUES (?, ?) ON CONFLICT DO NOTHING`,
+                [workId, st.id]
+              );
+            }
+
+            if (blobFiles.length > 0) {
+              await saveWorkFilesList(workId, [], [blobFiles[i]]);
+            } else {
+              await saveWorkFilesList(workId, [localFiles[i]], []);
+            }
+            createdCodes.push(code);
+          }
+        } else {
+          let code = generateCode();
+          while (await queryOne('SELECT id FROM works WHERE anonymous_code = ?', [code])) {
+            code = generateCode();
+          }
+          const title = rawTitle || `Ödev ${existingCount + 1}`;
+
+          const workId = await insertAndGetId(
+            `INSERT INTO works (student_id, anonymous_code, title, version, created_at, updated_at)
+             VALUES (?, ?, ?, 1, ?, ?)`,
+            [primaryId, code, title, ts, ts]
           );
-        }
 
-        await saveWorkFilesList(workId, localFiles, blobFiles);
+          for (const st of validStudents) {
+            await execute(
+              `INSERT INTO work_students (work_id, student_id) VALUES (?, ?) ON CONFLICT DO NOTHING`,
+              [workId, st.id]
+            );
+          }
+
+          await saveWorkFilesList(workId, localFiles, blobFiles);
+          createdCodes.push(code);
+        }
 
         if (!IS_VERCEL) {
           for (const f of localFiles) {
@@ -850,14 +892,21 @@ export function createApp({ broadcast = () => {}, getWsOnlineIds = () => [] } = 
         }
 
         broadcast('work_added');
+        const firstCode = createdCodes[0];
         res.status(201).json({
           ok: true,
-          anonymous_code: code,
+          anonymous_code: firstCode,
+          anonymous_codes: createdCodes,
+          createdCount: createdCodes.length,
           ownerCount: validStudents.length,
           message:
-            validStudents.length > 1
-              ? `${validStudents.length} kişilik grup ödevi ${code} koduyla yüklendi.`
-              : `Ödev ${code} koduyla yüklendi.`,
+            createdCodes.length > 1
+              ? validStudents.length > 1
+                ? `${validStudents.length} kişilik gruba ${createdCodes.length} ayrı ödev yüklendi (her biri ayrı puanlanacak).`
+                : `${createdCodes.length} ayrı ödev yüklendi (her biri ayrı puanlanacak).`
+              : validStudents.length > 1
+              ? `${validStudents.length} kişilik grup ödevi ${firstCode} koduyla yüklendi.`
+              : `Ödev ${firstCode} koduyla yüklendi.`,
         });
       } catch (e) {
         cleanupLocal();

@@ -82,6 +82,7 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
   const [autoMatchedInfo, setAutoMatchedInfo] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [files, setFiles] = useState<File[]>([]);
+  const [separateWorks, setSeparateWorks] = useState(true);
   const [uploading, setUploading] = useState(false);
 
   // General Session / Course Title state
@@ -288,7 +289,7 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
   }
 
   function handleSelectUploadFiles(picked: File[]) {
-    const sliced = picked.slice(0, 10);
+    const sliced = picked.slice(0, 20);
     setFiles(sliced);
     if (sliced.length === 0) {
       setAutoMatchedInfo(null);
@@ -399,6 +400,7 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
           body: JSON.stringify({
             student_ids: selectedStudentIds,
             title: title.trim(),
+            separate_works: separateWorks,
             blob_files: blobFiles,
           }),
         });
@@ -406,6 +408,7 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
         const fd = new FormData();
         fd.append('student_ids', JSON.stringify(selectedStudentIds));
         fd.append('title', title.trim());
+        fd.append('separate_works', separateWorks ? 'true' : 'false');
         for (const f of files) fd.append('files', f);
         res = await apiFetch('/api/teacher/works', {
           method: 'POST',
@@ -1125,7 +1128,7 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
                       <span className="font-medium">
                         {files.length > 0
                           ? `${files.length} dosya seçildi`
-                          : 'PDF, JPG, JPEG veya PPTX seçin'}
+                          : 'PDF, JPG, JPEG, PNG veya PPTX seçin'}
                       </span>
                       <span className="text-[13px] font-semibold text-[#0B3954] px-3 py-1.5 rounded-lg bg-white border border-neutral-200 shrink-0 ml-2">
                         Dosya Seç
@@ -1133,7 +1136,7 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
                       <input
                         type="file"
                         multiple
-                        accept=".pdf,.jpg,.jpeg,.pptx"
+                        accept=".pdf,.jpg,.jpeg,.png,.pptx"
                         onChange={(e) => {
                           handleSelectUploadFiles(Array.from(e.target.files || []));
                           e.target.value = '';
@@ -1152,6 +1155,26 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
                           </span>
                         ))}
                       </div>
+                    )}
+                    {files.length > 1 && (
+                      <label className="mt-3 flex items-start gap-2.5 p-3 rounded-xl bg-[#F4F8FB] border border-[#DCE8F2] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={separateWorks}
+                          onChange={(e) => setSeparateWorks(e.target.checked)}
+                          className="mt-0.5 w-4 h-4 accent-[#0B3954]"
+                        />
+                        <div className="text-[13px] leading-snug">
+                          <div className="font-semibold text-[#0B3954]">
+                            Her dosya ayrı ödev olarak puanlansın
+                          </div>
+                          <div className="text-neutral-600 mt-0.5">
+                            {separateWorks
+                              ? `${files.length} dosya → ${files.length} ayrı ödev açılır ve her birine ayrı ayrı puan verilir.`
+                              : `${files.length} dosya tek ödev altında birleştirilir ve birlikte tek puan alır.`}
+                          </div>
+                        </div>
+                      </label>
                     )}
                     {autoMatchedInfo && (
                       <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 text-[13px] font-medium">
@@ -1310,6 +1333,8 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
                 >
                   {uploading
                     ? 'Yükleniyor…'
+                    : files.length > 1 && separateWorks
+                    ? `${files.length} Ayrı Ödev Olarak Yükle`
                     : selectedStudentIds.length > 1
                     ? `${selectedStudentIds.length} Kişilik Grup Ödevini Yükle`
                     : 'Ödevi Yükle'}
@@ -2402,8 +2427,13 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
               </div>
 
               <div className="pt-2.5 border-t border-neutral-200/80 space-y-1">
-                <div className="text-[12px] font-semibold uppercase tracking-wide text-neutral-400">
-                  Dosyalar ({files.length})
+                <div className="flex items-center justify-between text-[12px] font-semibold uppercase tracking-wide text-neutral-400">
+                  <span>Dosyalar ({files.length})</span>
+                  {files.length > 1 && (
+                    <span className="normal-case text-[#0B3954]">
+                      {separateWorks ? `${files.length} ayrı ödev (ayrı puanlanır)` : 'Tek ödev'}
+                    </span>
+                  )}
                 </div>
                 {files.map((f, idx) => (
                   <div
@@ -2629,13 +2659,13 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
                   <span>
                     {editWorkFiles.length > 0
                       ? `${editWorkFiles.length} yeni dosya seçildi`
-                      : 'PDF, JPG, JPEG veya PPTX seçin'}
+                      : 'PDF, JPG, JPEG, PNG veya PPTX seçin'}
                   </span>
                   <span className="font-semibold text-[#0B3954]">Seç</span>
                   <input
                     type="file"
                     multiple
-                    accept=".pdf,.jpg,.jpeg,.pptx"
+                    accept=".pdf,.jpg,.jpeg,.png,.pptx"
                     onChange={(e) => {
                       setEditWorkFiles(Array.from(e.target.files || []).slice(0, 10));
                       e.target.value = '';
