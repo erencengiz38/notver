@@ -1,0 +1,38 @@
+{
+  "name": "notver-caku",
+  "version": "1.0.0",
+  "description": "Çankırı Karatekin Üniversitesi Peyzaj Mimarlığı Anonim Akran Değerlendirme ve Ödev Not Sistemi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "vite",
+    "build": "vite build",
+    "start": "node server/index.js"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "exceljs": "^4.4.0",
+    "express": "^5.1.0",
+    "jpeg-js": "^0.4.4",
+    "jszip": "^3.10.2",
+    "lucide-react": "^0.511.0",
+    "multer": "^2.0.1",
+    "pdfjs-dist": "^6.5.438",
+    "pg": "^8.23.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.8",
+    "@types/react": "^19.1.4",
+    "@types/react-dom": "^19.1.4",
+    "@vitejs/plugin-react": "^4.5.0",
+    "tailwindcss": "^4.1.8",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
