@@ -12,7 +12,7 @@ interface AuthScreenProps {
 export const AuthScreen: React.FC<AuthScreenProps> = ({ pathname, onLogin }) => {
   const tab: 'student' | 'teacher' = pathname === '/giris/ogretmen' ? 'teacher' : 'student';
   const [studentNo, setStudentNo] = useState('');
-  const [username, setUsername] = useState('hoca');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -144,7 +144,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ pathname, onLogin }) => 
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="hoca"
+                placeholder="Kullanıcı adınız"
                 className="w-full px-4 py-3 rounded-xl bg-[#F8FAFC] border border-neutral-200 text-[15px] text-neutral-900 focus:outline-none focus:bg-white focus:border-[#0B3954]"
               />
             </div>
@@ -156,7 +156,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ pathname, onLogin }) => 
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••"
+                placeholder="••••••••"
                 className="w-full px-4 py-3 rounded-xl bg-[#F8FAFC] border border-neutral-200 text-[15px] text-neutral-900 focus:outline-none focus:bg-white focus:border-[#0B3954]"
               />
             </div>

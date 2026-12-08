@@ -5,7 +5,7 @@ import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import multer from 'multer';
-import { del, put } from '@vercel/blob';
+import { del } from '@vercel/blob';
 import { handleUpload } from '@vercel/blob/client';
 import {
   HAS_BLOB_STORAGE,
@@ -32,9 +32,9 @@ import {
 import { parsePptxSlides, readPptxMedia } from './pptxParser.js';
 import { convertPptxToPdf, prewarmPptxPdf } from './pptxConverter.js';
 import { buildStyledExcelBuffer } from './excelExport.js';
-import { generateDemoJpg, generateDemoPdf, generateDemoPptx } from './demoGenerator.js';
 
-const TEACHER_PASSWORD = process.env.TEACHER_PASSWORD || '1234';
+const TEACHER_USERNAME = (process.env.TEACHER_USERNAME || 'peyzaj.caku').trim().toLowerCase();
+const TEACHER_PASSWORD = (process.env.TEACHER_PASSWORD || 'CakuPeyzaj2026!').trim();
 const ALLOWED_EXTS = new Set(['.pdf', '.jpg', '.jpeg', '.pptx']);
 
 const uploadStorage = multer.diskStorage({
@@ -260,10 +260,8 @@ export function createApp({ broadcast = () => {}, getWsOnlineIds = () => [] } = 
       const u = String(username || '').trim().toLowerCase();
       const p = String(password || '').trim();
 
-      const validUser = u === 'hoca' || u === 'hoca@karatekin.edu.tr';
-      const validPass = p === TEACHER_PASSWORD || p === 'hoca123';
-      if (!validUser || !validPass) {
-        return res.status(401).json({ error: 'Kullanıcı adı veya şifre hatalı. (hoca / 1234)' });
+      if (u !== TEACHER_USERNAME || p !== TEACHER_PASSWORD) {
+        return res.status(401).json({ error: 'Kullanıcı adı veya şifre hatalı.' });
       }
 
       const teacher = await queryOne(`SELECT * FROM users WHERE role = 'teacher' LIMIT 1`);
@@ -1158,177 +1156,6 @@ export function createApp({ broadcast = () => {}, getWsOnlineIds = () => [] } = 
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: err.message });
-    }
-  });
-
-  app.post('/api/teacher/demo-seed', requireAuth, requireTeacher, async (req, res) => {
-    try {
-      const fileType = ['pdf', 'jpg', 'pptx', 'mixed'].includes(req.body?.fileType)
-        ? req.body.fileType
-        : 'pdf';
-      const perStudent = Math.min(3, Math.max(1, Number(req.body?.perStudent || 1)));
-
-      const students = await queryAll(
-        `SELECT id, order_no, full_name FROM users WHERE role = 'student' ORDER BY order_no ASC`
-      );
-
-      const demoTitles = [
-        'Kent Parkı Konsept Paftası',
-        '1/500 Bitkilendirme Planı',
-        'Tatlıçay Ekolojik Koridoru',
-        'Yağmur Bahçesi Tasarımı',
-        'Kampüs Giriş Meydanı',
-        'Seyir Terası ve Sirkülasyon',
-      ];
-
-      async function prepareDemoAsset(fn, generator, mimeType) {
-        const fp = path.join(UPLOADS_DIR, fn);
-        if (!fs.existsSync(fp)) await generator(fp);
-        const buf = fs.readFileSync(fp);
-        let blobUrl = '';
-        if (HAS_BLOB_STORAGE) {
-          const cachedKey = `demo_blob_url_${fn}`;
-          const existingUrl = await getSetting(cachedKey);
-          if (existingUrl) {
-            blobUrl = existingUrl;
-          } else {
-            const uploaded = await put(`demo/${fn}`, buf, {
-              access: 'public',
-              contentType: mimeType,
-              addRandomSuffix: true,
-            });
-            blobUrl = uploaded.url;
-            await setSetting(cachedKey, blobUrl);
-          }
-        }
-        return { stored_name: fn, size: buf.length, blob_url: blobUrl };
-      }
-
-      const needJpg = fileType === 'jpg' || fileType === 'mixed';
-      const needPdf = fileType === 'pdf' || fileType === 'mixed';
-      const needPptx = fileType === 'pptx' || fileType === 'mixed';
-
-      const jpgPool = [];
-      if (needJpg) {
-        for (let i = 1; i <= 3; i++) {
-          jpgPool.push(
-            await prepareDemoAsset(`demo_pafta_${i}.jpg`, (fp) => generateDemoJpg(fp, i * 19 + 5), 'image/jpeg')
-          );
-        }
-      }
-      const pdfPool = [];
-      if (needPdf) {
-        for (let i = 1; i <= 2; i++) {
-          pdfPool.push(
-            await prepareDemoAsset(
-              `demo_rapor_${i}.pdf`,
-              (fp) => generateDemoPdf(fp, demoTitles[i - 1]),
-              'application/pdf'
-            )
-          );
-        }
-      }
-      const pptxPool = [];
-      if (needPptx) {
-        for (let i = 1; i <= 2; i++) {
-          pptxPool.push(
-            await prepareDemoAsset(
-              `demo_sunum_${i}.pptx`,
-              (fp) => generateDemoPptx(fp, demoTitles[i + 2]),
-              'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-            )
-          );
-        }
-      }
-
-      let created = 0;
-      const ts = nowIso();
-      for (let sIdx = 0; sIdx < students.length; sIdx++) {
-        const st = students[sIdx];
-        for (let k = 0; k < perStudent; k++) {
-          let code = generateCode();
-          while (await queryOne('SELECT id FROM works WHERE anonymous_code = ?', [code])) {
-            code = generateCode();
-          }
-          const title =
-            demoTitles[(sIdx + k) % demoTitles.length] + (perStudent > 1 ? ` — ${k + 1}` : '');
-          const workId = await insertAndGetId(
-            `INSERT INTO works (student_id, anonymous_code, title, version, created_at, updated_at)
-             VALUES (?, ?, ?, 1, ?, ?)`,
-            [st.id, code, title, ts, ts]
-          );
-          await execute(
-            `INSERT INTO work_students (work_id, student_id) VALUES (?, ?) ON CONFLICT DO NOTHING`,
-            [workId, st.id]
-          );
-
-          const chosenType =
-            fileType === 'mixed' ? ['pdf', 'jpg', 'pptx'][(sIdx + k) % 3] : fileType;
-
-          if (chosenType === 'pdf') {
-            const f = pdfPool[(sIdx + k) % pdfPool.length];
-            await execute(
-              `INSERT INTO work_files (work_id, file_token, stored_name, blob_url, original_name, anonymous_label, mime_type, file_ext, size_bytes, sort_order)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-              [
-                workId,
-                generateFileToken(),
-                f.stored_name,
-                f.blob_url,
-                `demo_odev_${sIdx + 1}.pdf`,
-                'Belge 1 — PDF (.pdf)',
-                'application/pdf',
-                '.pdf',
-                f.size,
-              ]
-            );
-          } else if (chosenType === 'jpg') {
-            const f = jpgPool[(sIdx + k) % jpgPool.length];
-            await execute(
-              `INSERT INTO work_files (work_id, file_token, stored_name, blob_url, original_name, anonymous_label, mime_type, file_ext, size_bytes, sort_order)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-              [
-                workId,
-                generateFileToken(),
-                f.stored_name,
-                f.blob_url,
-                `demo_pafta_${sIdx + 1}.jpg`,
-                'Pafta 1 — Görsel (.jpg)',
-                'image/jpeg',
-                '.jpg',
-                f.size,
-              ]
-            );
-          } else {
-            const f = pptxPool[(sIdx + k) % pptxPool.length];
-            await execute(
-              `INSERT INTO work_files (work_id, file_token, stored_name, blob_url, original_name, anonymous_label, mime_type, file_ext, size_bytes, sort_order)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-              [
-                workId,
-                generateFileToken(),
-                f.stored_name,
-                f.blob_url,
-                `demo_sunum_${sIdx + 1}.pptx`,
-                'Sunum 1 — Slayt (.pptx)',
-                'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-                '.pptx',
-                f.size,
-              ]
-            );
-          }
-          created++;
-        }
-      }
-
-      broadcast('work_added');
-      res.status(201).json({
-        ok: true,
-        created,
-        message: `${students.length} öğrenciye toplam ${created} adet (${fileType.toUpperCase()}) demo ödev yüklendi.`,
-      });
-    } catch (err) {
-      res.status(500).json({ error: err.message || 'Demo yükleme başarısız.' });
     }
   });
 

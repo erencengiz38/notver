@@ -14,7 +14,7 @@ pinned: false
 
 ## Giriş Bilgileri
 
-- **Öğretmen Girişi (`/giris/ogretmen`):** Kullanıcı Adı `hoca` • Şifre `1234` *(Hugging Face Space Settings → Secrets kısmına `TEACHER_PASSWORD` ekleyerek şifreyi değiştirebilirsiniz.)*
+- **Öğretmen Girişi (`/giris/ogretmen`):** Vercel **Settings → Environment Variables** üzerinden `TEACHER_USERNAME` ve `TEACHER_PASSWORD` tanımlayarak istediğiniz zaman değiştirebilirsiniz.
 - **Öğrenci Girişi (`/giris`):** Öğrenci numarası + öğretmenin tahtaya yazdığı 6 haneli **Oylama Numarası**.
 
 ## Özellikler

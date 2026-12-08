@@ -91,11 +91,7 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
   // Anti-sabotage filter on Results
   const [onlySuspicious, setOnlySuspicious] = useState(false);
 
-  // Demo bulk upload + Reset + Upload + Generic Action confirmation modals
-  const [demoType, setDemoType] = useState<'pdf' | 'jpg' | 'pptx' | 'mixed'>('pdf');
-  const [demoPerStudent, setDemoPerStudent] = useState<1 | 2>(1);
-  const [demoLoading, setDemoLoading] = useState(false);
-  const [showDemoModal, setShowDemoModal] = useState(false);
+  // Reset + Upload + Generic Action confirmation modals
   const [showResetWorksModal, setShowResetWorksModal] = useState(false);
   const [resettingWorks, setResettingWorks] = useState(false);
   const [showUploadConfirmModal, setShowUploadConfirmModal] = useState(false);
@@ -491,25 +487,6 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
     }
   }
 
-  async function confirmDemoSeed() {
-    setDemoLoading(true);
-    setNotice(null);
-    try {
-      const res = await apiFetch<{ message: string }>('/api/teacher/demo-seed', {
-        method: 'POST',
-        body: JSON.stringify({ fileType: demoType, perStudent: demoPerStudent }),
-      });
-      setShowDemoModal(false);
-      setNotice({ kind: 'info', text: res.message });
-      await load();
-    } catch (err: any) {
-      setShowDemoModal(false);
-      setNotice({ kind: 'error', text: err.message });
-    } finally {
-      setDemoLoading(false);
-    }
-  }
-
   async function confirmClearAllWorks() {
     setResettingWorks(true);
     setNotice(null);
@@ -718,7 +695,7 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
     {
       key: 'upload' as const,
       label: 'Ödev Yükle',
-      desc: 'Tekli yükle veya demo oluştur',
+      desc: 'Tekli veya grup ödevi yükle',
       icon: FileUp,
       count: null as number | null,
     },
@@ -1339,93 +1316,6 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
                 </button>
               </form>
 
-              {/* Separate Clean Section for Demo Bulk Upload */}
-              <div className="bg-white lg:rounded-2xl lg:shadow-sm px-5 py-6 lg:p-7 space-y-5">
-                <div className="flex items-center gap-3">
-                  <Sparkles className="w-5 h-5 text-[#4F86B0] shrink-0" />
-                  <div>
-                    <h2 className="text-[17px] font-semibold text-neutral-900">
-                      Toplu Demo Ödev Yükle
-                    </h2>
-                    <p className="text-[14px] text-neutral-500 mt-0.5">
-                      Kayıtlı {data.totalStudents} öğrencinin tamamına otomatik örnek dosya ekler.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <div className="text-[14px] font-medium text-neutral-700 mb-2">Dosya türü</div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      {(
-                        [
-                          ['pdf', 'PDF (3 Sayfa)'],
-                          ['jpg', 'JPG (Pafta)'],
-                          ['pptx', 'PPTX (Slayt)'],
-                          ['mixed', 'Karışık'],
-                        ] as const
-                      ).map(([t, label]) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setDemoType(t)}
-                          className={`py-3 px-3 rounded-xl text-[14px] font-semibold border transition-colors cursor-pointer ${
-                            demoType === t
-                              ? 'bg-[#0B3954] text-white border-[#0B3954]'
-                              : 'bg-[#F8FAFC] text-neutral-700 border-neutral-200 hover:bg-neutral-100'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-[14px] font-medium text-neutral-700 mb-2">
-                      Öğrenci başına ödev sayısı
-                    </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {([1, 2] as const).map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => setDemoPerStudent(n)}
-                          className={`py-3 px-3 rounded-xl text-[14px] font-semibold border transition-colors cursor-pointer ${
-                            demoPerStudent === n
-                              ? 'bg-[#4F86B0] text-white border-[#4F86B0]'
-                              : 'bg-[#F8FAFC] text-neutral-700 border-neutral-200 hover:bg-neutral-100'
-                          }`}
-                        >
-                          {n} ödev ({n * data.totalStudents} toplam)
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    disabled={demoLoading}
-                    onClick={() => setShowDemoModal(true)}
-                    className="flex-1 sm:flex-none px-6 py-3.5 rounded-xl bg-[#0B3954] hover:bg-[#104768] text-white text-[15px] font-semibold cursor-pointer disabled:opacity-40"
-                  >
-                    {demoLoading ? 'Yükleniyor…' : `${data.totalStudents} Öğrenciye Demo Yükle`}
-                  </button>
-                  {data.totalWorks > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowResetWorksModal(true)}
-                      className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-red-50 text-red-700 hover:bg-red-100 text-[14px] font-semibold cursor-pointer"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      Ödevleri Sıfırla
-                    </button>
-                  )}
-                </div>
-              </div>
-
               {/* Compact Recent Uploads Preview (Latest 6 works — uncluttered) */}
               <div className="bg-white lg:rounded-2xl lg:shadow-sm overflow-hidden">
                 <div className="px-5 py-4 border-b border-neutral-100 flex items-center justify-between gap-3">
@@ -1438,13 +1328,23 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
                     </p>
                   </div>
                   {data.totalWorks > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setTab('works')}
-                      className="text-[13px] font-semibold text-[#0B3954] hover:text-[#4F86B0] cursor-pointer shrink-0"
-                    >
-                      Tümünü Gör →
-                    </button>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setShowResetWorksModal(true)}
+                        className="inline-flex items-center gap-1 text-[13px] font-semibold text-red-600 hover:text-red-700 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Sıfırla
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('works')}
+                        className="text-[13px] font-semibold text-[#0B3954] hover:text-[#4F86B0] cursor-pointer"
+                      >
+                        Tümünü Gör →
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -2615,64 +2515,6 @@ export const TeacherPortal: React.FC<{ pathname: string }> = ({ pathname }) => {
                 }`}
               >
                 {confirmBusy ? 'İşleniyor…' : confirmDialog.confirmLabel}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: DEMO BULK UPLOAD WARNING & CONFIRMATION */}
-      {showDemoModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => !demoLoading && setShowDemoModal(false)}
-        >
-          <div
-            className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 space-y-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-6 h-6" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-[18px] font-semibold text-neutral-900">
-                  Demo Ödev Yükleme Uyarısı
-                </h3>
-                <p className="text-[13px] text-amber-800 font-medium mt-0.5">
-                  Bu işlem yalnızca deneme / test amaçlıdır
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-[14px] text-amber-950 space-y-2 leading-relaxed">
-              <p>
-                Bu buton <strong>gerçek öğrenci ödevlerini yüklemez</strong>. Sistem tarafından
-                otomatik oluşturulmuş örnek (demo) dosyalar tüm öğrencilere dağıtılır.
-              </p>
-              <p className="text-[13px] text-amber-900">
-                Onayladığınızda <strong>{data.totalStudents} öğrenciye</strong> kişi başı{' '}
-                <strong>{demoPerStudent} adet</strong> ({demoType.toUpperCase()}) olmak üzere toplam{' '}
-                <strong>{data.totalStudents * demoPerStudent} adet demo ödev</strong> eklenecektir.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                disabled={demoLoading}
-                onClick={() => setShowDemoModal(false)}
-                className="px-4 py-3 rounded-xl bg-neutral-100 text-neutral-700 text-[14px] font-semibold cursor-pointer"
-              >
-                Vazgeç
-              </button>
-              <button
-                type="button"
-                disabled={demoLoading}
-                onClick={confirmDemoSeed}
-                className="px-5 py-3 rounded-xl bg-[#0B3954] hover:bg-[#104768] text-white text-[14px] font-semibold cursor-pointer disabled:opacity-40"
-              >
-                {demoLoading ? 'Yükleniyor…' : 'Anladım, Demo Yükle'}
               </button>
             </div>
           </div>
